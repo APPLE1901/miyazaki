@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>미야자키 3박 4일 도보·대중교통 풀코스 동선 지도 (남자 6인)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .tab-active {
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+    }
+    .mode-pill-active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .stop-card-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.14);
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+    .pulse-dot { animation: pulseDot 1.4s infinite; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+  <!-- 상단 헤더 -->
+  <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20 shadow-sm shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-blue-600 text-white flex items-center justify-center font-bold text-lg shadow">
+        
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
+          미야자키 3박 4일 도보·대중교통 동선 지도
+          <span class="hidden sm:inline text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full ml-1">실경로 분리 · 택시 제외 · 6인</span>
+        </h1>
+        <p class="text-xs text-slate-500">
+          2/2(화)~2/5(금) · 숙소(혼고키타카타) 베이스캠프 · 도보 + JR + 버스 중심 (타카치호 배차 예외만 표시)
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <button id="btn-play" onclick="toggleRouteAnimation()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition flex items-center gap-1.5 shadow-sm">
+        <span id="play-icon"></span> <span id="play-text">동선 순서대로 보기</span>
+      </button>
+      <button onclick="fitCurrentBounds()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+        전체 범위 맞춤
+      </button>
+      <button onclick="toggleChecklistModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
+         사전 확인 (6)
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+    <!-- 좌측 사이드바 -->
+    <aside class="w-full lg:w-[440px] xl:w-[470px] bg-white border-r border-slate-200 flex flex-col h-[46vh] lg:h-full z-10 shadow-sm shrink-0">
+
+      <!-- 일차 선택 탭 -->
+      <div class="p-3 border-b border-slate-200 bg-slate-50/70">
+        <div class="grid grid-cols-5 gap-1.5" id="day-tabs">
+          <button onclick="selectDay('all')" data-day="all" class="day-tab tab-active py-1.5 px-2 rounded-lg text-xs font-bold transition text-center">전체</button>
+          <button onclick="selectDay(1)" data-day="1" class="day-tab py-1.5 px-2 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition text-center">Day 1</button>
+          <button onclick="selectDay(2)" data-day="2" class="day-tab py-1.5 px-2 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition text-center">Day 2</button>
+          <button onclick="selectDay(3)" data-day="3" class="day-tab py-1.5 px-2 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition text-center">Day 3</button>
+          <button onclick="selectDay(4)" data-day="4" class="day-tab py-1.5 px-2 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition text-center">Day 4</button>
+        </div>
+
+        <!-- 일차 요약 배너 -->
+        <div id="day-summary" class="mt-2.5 p-2.5 rounded-xl bg-white border border-slate-200 text-xs"></div>
+      </div>
+
+      <!-- 타임라인 리스트 -->
+      <div id="timeline-list" class="flex-1 overflow-y-auto scrollbar-thin p-3 space-y-2.5"></div>
+    </aside>
+
+    <!-- 우측 구글 지도 -->
+    <main class="flex-1 relative h-[54vh] lg:h-full">
+      <div id="map" class="w-full h-full"></div>
+
+      <!-- 경로 로딩 및 엔진 상태 배지 -->
+      <div id="route-status-bar" class="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-md px-3 py-2 text-[11px] flex items-center gap-2 max-w-[310px]">
+        <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-blue-500 pulse-dot shrink-0"></span>
+        <span id="status-text" class="text-slate-700 font-semibold leading-snug">실제 도보·대중교통 경로를 불러오는 중...</span>
+      </div>
+
+      <!-- 지도 위 수단별 필터 + 범례 -->
+      <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2">
+        <div class="bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-md p-1.5 flex items-center gap-1 text-[11px]">
+          <button onclick="setModeFilter('all')" data-mode="all" class="mode-pill mode-pill-active px-2.5 py-1 rounded-lg border border-transparent font-bold transition">전체</button>
+          <button onclick="setModeFilter('WALKING')" data-mode="WALKING" class="mode-pill px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold transition"> 도보</button>
+          <button onclick="setModeFilter('TRANSIT')" data-mode="TRANSIT" class="mode-pill px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold transition"> 대중교통</button>
+        </div>
+
+        <div class="bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-md px-3 py-2 text-[11px] space-y-1.5 hidden sm:block">
+          <div class="font-bold text-slate-700 border-b border-slate-100 pb-1">경로 수단 구분 (선 클릭 시 상세)</div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-6 border-t-[3px] border-dotted border-emerald-600"></span>
+            <span class="text-slate-700 font-semibold">도보 구간 (보행로 실경로)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-6 h-1 rounded bg-indigo-600"></span>
+            <span class="text-slate-700 font-semibold">JR 철도 (특급·니치난선·닛포본선)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-6 h-1 rounded bg-orange-500"></span>
+            <span class="text-slate-700 font-semibold">노선버스 (미야자키교통·이와토선)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-6 border-t-2 border-dashed border-amber-500"></span>
+            <span class="text-slate-500">도로 기준 대체 경로 (시간표 외 구간)</span>
+          </div>
+          <div class="pt-1 border-t border-slate-100 flex items-center gap-2">
+            <span class="inline-block w-3 h-3 rounded-full bg-slate-900"></span>
+            <span>숙소 (혼고키타카타 베이스캠프)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 재생 상태 하단 플로팅 바 -->
+      <div id="anim-banner" class="hidden absolute bottom-5 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white px-4 py-2.5 rounded-full shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-3 z-20 max-w-[92%]">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
+        <span id="anim-text" class="truncate">동선 재생 중...</span>
+        <button onclick="stopRouteAnimation()" class="ml-1 px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-xs shrink-0">중지</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- 사전 확인 체크리스트 모달 -->
+  <div id="checklist-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h2 class="font-bold text-base">6인 대중교통 여행 필수 사전 체크리스트</h2>
+          <p class="text-xs text-slate-300 mt-0.5">택시 제외 기준 · 배차와 예약이 핵심인 6가지 항목</p>
+        </div>
+        <button onclick="toggleChecklistModal()" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 text-sm max-h-[70vh] overflow-y-auto" id="checklist-items"></div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button onclick="toggleChecklistModal()" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DAY_CONFIG = {
+      all: {
+        title: "전체 3박 4일 도보·대중교통 풀코스",
+        subtitle: "아오시마 · 미야자키 신궁 · 타카치호 · 니치난 해안 · 오비 성하마을",
+        badge: "도보 + JR + 노선버스 (총 4일)",
+        cost: "1인 교통비 약 11,500~13,000엔 (JR 특급 + 버스패스 + 일반운임)"
+      },
+      1: {
+        title: "Day 1 · 2/2(화) 아오시마 + 미야자키 신궁 + 니시타치",
+        subtitle: "공항 도착 → 숙소 짐 → 아오시마(JR) → 신궁(JR) → 니시타치(도보) → 숙소(버스)",
+        badge: "도보 + JR 니치난/닛포선 + 시내버스",
+        cost: "1인 교통비 약 1,500~1,800엔 (택시 미사용)",
+        color: "#2563EB",
+        weekday: 2
+      },
+      2: {
+        title: "Day 2 · 2/3(수) 타카치호 협곡 + 아마노이와토 신사",
+        subtitle: "숙소 → 미야자키역(JR) → 노베오카(특급) → 타카치호(버스·도보) → 니시타치",
+        badge: "JR 특급 니치린 + 노선버스 + 마을버스 이와토선",
+        cost: "1인 교통비 약 8,500~9,500엔 (타카치호 배차 예외 시에만 별도)",
+        color: "#DC2626",
+        weekday: 3
+      },
+      3: {
+        title: "Day 3 · 2/4(목) 니치난 해안 풀코스 + 오비 + 이온몰",
+        subtitle: "숙소(도보) → 공항정류장 → 산멧세 → 우도신궁 → 오비 → 이온몰 → 숙소(버스)",
+        badge: "비지트 미야자키 버스패스(2,000엔) + JR 니치난선",
+        cost: "1인 교통비 약 2,000~2,600엔 (버스패스 포함)",
+        color: "#059669",
+        weekday: 4
+      },
+      4: {
+        title: "Day 4 · 2/5(금) 여유로운 체크아웃 & 도보 출국",
+        subtitle: "숙소 → 미야자키 공항 도보 이동 (12:10 출발)",
+        badge: "도보 17~20분 (짐 많으면 시내버스)",
+        cost: "1인 교통비 0엔 (버스 이용 시 약 200~250엔)",
+        color: "#7C3AED",
+        weekday: 5
+      }
+    };
+
+    const ACCOMMODATION = {
+      name: "숙소 (혼고키타카타 베이스캠프)",
+      lat: 31.869035,
+      lng: 131.434168
+    };
+
+    const STOPS = [
+      // ===== DAY 1 (2/2 화) =====
+      {
+        id: "1-1", day: 1, order: 1,
+        time: "11:00 ~ 11:40",
+        name: "미야자키 공항 도착",
+        lat: 31.876206, lng: 131.448398,
+        category: "공항",
+        transport: "도착 후 짐 수령 · 공항 1층 버스 안내소에서 Day 3용 버스패스 구매 권장",
+        details: "입국 수속(약 30분) 후 숙소까지 도보 약 17~20분 이동(또는 JR 미야자키공항선 1정거장 타요시역 하차 후 도보). 미야자키 공항 정류장 위치도 미리 확인해 두세요.",
+        tip: "택시 없이도 도보 1.5km 평지 길이라 6인 모두 무리 없이 이동 가능합니다."
+      },
+      {
+        id: "1-2", day: 1, order: 2,
+        time: "12:00 ~ 12:15",
+        name: "숙소 짐 보관 (혼고키타카타)",
+        lat: ACCOMMODATION.lat, lng: ACCOMMODATION.lng,
+        category: "숙소", isHome: true,
+        transport: "공항에서 도보 약 17~20분",
+        details: "체크인 전 짐 보관(사전 협의 필수). 가벼운 차림으로 나와 인근 타요시역(JR 니치난선) 또는 공항 정류장으로 이동합니다.",
+        tip: "아오시마행 JR 니치난선은 배차가 약 1시간 간격이므로 출발 시각을 미리 맞춰 나가세요."
+      },
+      {
+        id: "1-3", day: 1, order: 3,
+        time: "12:30 ~ 15:00",
+        name: "아오시마 신사 & 도깨비 빨래판",
+        lat: 31.804566, lng: 131.474947,
+        category: "관광 · 점심",
+        transport: "도보(타요시역) + JR 니치난선(아오시마역) + 도보 15분 (총 약 55분)",
+        details: "아오시마 참도 거리에서 해산물·치킨난반 점심 식사 → 아오시마 신사 참배 및 도깨비 빨래판 해안 산책 → 아오시마 비치 카페 휴식.",
+        tip: "해안 바람이 차가울 수 있으니 겉옷을 챙기세요. 6인 식사는 아오시마역~신사 사이 식당가 이용."
+      },
+      {
+        id: "1-4", day: 1, order: 4,
+        time: "15:50 ~ 16:55",
+        name: "미야자키 신궁 (宮崎神宮)",
+        lat: 31.938243, lng: 131.423545,
+        category: "관광",
+        transport: "도보 15분(아오시마역) + JR 니치난선 → JR 닛포본선 환승(미야자키진구역) + 도보 19분",
+        details: "일본 초대 진무 천황을 모신 유서 깊은 신사. 울창한 삼나무 숲길과 고즈넉한 경내 산책이 인상적입니다.",
+        tip: "택시 대신 JR 열차 환승으로 6인 전원이 저렴하게 이동합니다. 일몰 전 17시 이전 입장 권장."
+      },
+      {
+        id: "1-5", day: 1, order: 5,
+        time: "17:20 ~ 17:45",
+        name: "미야자키역 (아뮤 플라자)",
+        lat: 31.915737, lng: 131.431976,
+        category: "환승 · 예약",
+        transport: "도보 19분(미야자키진구역) + JR 닛포본선 1정거장 (총 약 22분)",
+        details: "미야자키역 미도리노마도구치에서 내일(Day 2) 탈 JR 특급 니치린 왕복 티켓(6인)을 미리 발권하고 아뮤 플라자 주변을 둘러봅니다.",
+        tip: "내일 아침 발권 대기 시간을 없애려면 이날 오후에 6명 표를 미리 끊어두는 것이 핵심입니다."
+      },
+      {
+        id: "1-6", day: 1, order: 6,
+        time: "18:00 ~ 21:30",
+        name: "니시타치 (ニシタチ) 번화가 저녁",
+        lat: 31.915149, lng: 131.421754,
+        category: "저녁 · 술자리",
+        transport: "미야자키역에서 히로시마도리 직진 도보 약 15분 (1km)",
+        details: "미야자키 최대 먹자골목. 치킨난반 또는 지도리(토종닭) 숯불구이(마루만 본점/구라 등) + 미야자키 소주(구로키리시마)로 첫날 회포 풀기.",
+        tip: "6인 단체는 사전 예약 필수. 21:30~22:00 시내버스 막차 전에 정류장(타치바나도리)으로 이동하세요."
+      },
+      {
+        id: "1-7", day: 1, order: 7,
+        time: "21:55",
+        name: "숙소 복귀 (Day 1 종료)",
+        lat: ACCOMMODATION.lat, lng: ACCOMMODATION.lng,
+        category: "숙소", isHome: true,
+        transport: "타치바나도리 도보 3분 + 미야자키 교통 시내버스(혼고키타카타 방면) + 도보 2분 (약 23분)",
+        details: "내일(Day 2) 타카치호 이동이 07:05 출발로 이르므로 22시 이전 복귀 후 휴식을 권장합니다.",
+        tip: "야간 시내버스는 교통카드(Suica/ICOCA) 또는 현금 잔돈 준비 필수."
+      },
+
+      // ===== DAY 2 (2/3 수) =====
+      {
+        id: "2-1", day: 2, order: 1,
+        time: "07:05 출발",
+        name: "숙소 출발 → 미야자키역 이동",
+        lat: ACCOMMODATION.lat, lng: ACCOMMODATION.lng,
+        category: "숙소 출발", isHome: true,
+        transport: "도보 20분(타요시역) + JR 니치난선 (총 약 37분)",
+        details: "07:50~08:00대 노베오카행 JR 특급 니치린 탑승을 위해 여유 있게 출발합니다. 미야자키역 편의점에서 아침 식사와 음료를 구매하세요.",
+        tip: "전날 발권한 특급 승차권과 지정석(또는 자유석)을 미리 챙기세요."
+      },
+      {
+        id: "2-2", day: 2, order: 2,
+        time: "09:15 ~ 09:30",
+        name: "노베오카역 환승 (延岡駅)",
+        lat: 32.589722, lng: 131.672500,
+        category: "환승",
+        transport: "미야자키역 → 노베오카역 JR 특급 니치린 (약 1시간 5분~37분)",
+        details: "JR 특급 하차 후 역 앞 노베오카 버스센터에서 미야자키 교통 타카치호행 노선버스로 환승합니다.",
+        tip: "버스 탑승 시간 약 1시간 20~25분. 6인 동시 탑승이므로 환승 직후 승강장에 줄을 서세요."
+      },
+      {
+        id: "2-3", day: 2, order: 3,
+        time: "11:20 ~ 13:30",
+        name: "타카치호 협곡 (마나이 폭포)",
+        lat: 32.701417, lng: 131.300528,
+        category: "핵심 관광",
+        transport: "노베오카역 → 타카치호 버스센터(버스 1시간 25분) + 협곡까지 도보 26분",
+        details: "일본 신화의 무대이자 주상절리 협곡 절경. 마나이 폭포 전망대 산책 → 보트 탑승(1대 3인 × 2대, 사전 예약 필수) → 협곡 내 점심(나가시소멘 또는 타카치호규 정식).",
+        tip: "보트 예약은 탑승 2주 전 온라인 오픈 직후 필수! 협곡에서 버스센터 복귀는 오르막 도보 약 30분이 걸립니다."
+      },
+      {
+        id: "2-4", day: 2, order: 4,
+        time: "14:20 ~ 15:20",
+        name: "아마노이와토 신사 & 아마노야스가와라",
+        lat: 32.735139, lng: 131.351028,
+        category: "핵심 관광",
+        transport: "도보 33분(버스센터) + 마을버스 이와토선(岩戸線) + 도보 3분 (총 약 51분)",
+        details: "아마테라스 오미카미 전설의 동굴 신사. 신사에서 강변을 따라 도보 10분 안쪽 '아마노야스가와라' 거대 동굴과 수많은 돌탑의 신비로운 풍경이 하이라이트입니다.",
+        tip: "️ 유일한 예외 구간: 타카치호 마을버스 이와토선은 하루 편수가 매우 적습니다. 노베오카행 막차(15:40~16:10경) 연결이 배차상 불가능할 때만 예외적으로 현지 택시를 고려하세요."
+      },
+      {
+        id: "2-5", day: 2, order: 5,
+        time: "19:30 ~ 21:30",
+        name: "미야자키 시내 복귀 & 니시타치 저녁",
+        lat: 31.915149, lng: 131.421754,
+        category: "저녁 · 휴식",
+        transport: "이와토선 버스 → 노베오카행 버스 → JR 특급 니치린 → 미야자키역 하차 후 도보/버스",
+        details: "장거리 이동 후 니시타치에서 미야자키규 야키니쿠 만찬으로 체력 보충 (2월 스프링캠프 시즌이므로 6인 사전 예약 필수).",
+        tip: "타카치호 버스센터에서 노베오카행 오후 막차 시각을 아침 도착 시 정류장에서 반드시 재확인하세요."
+      },
+      {
+        id: "2-6", day: 2, order: 6,
+        time: "21:55",
+        name: "숙소 복귀 (Day 2 종료)",
+        lat: ACCOMMODATION.lat, lng: ACCOMMODATION.lng,
+        category: "숙소", isHome: true,
+        transport: "타치바나도리 → 혼고키타카타 시내버스 (약 23분)",
+        details: "타카치호 강행군 후 충분한 휴식. 내일 니치난 해안 투어를 위해 버스패스를 챙겨둡니다.",
+        tip: "버스 막차 시간(21~22시대)을 놓치지 않도록 식사 마무리를 맞춰주세요."
+      },
+
+      // ===== DAY 3 (2/4 목) =====
+      {
+        id: "3-1", day: 3, order: 1,
+        time: "08:45 출발",
+        name: "숙소 → 미야자키 공항 버스정류장",
+        lat: 31.876206, lng: 131.448398,
+        category: "버스 탑승",
+        transport: "숙소에서 도보 약 17~20분",
+        details: "공항 정류장에서 965번 오비행(니치난 해안 경유) 노선버스에 탑승합니다. 외국인 전용 '비지트 미야자키 버스패스(1일 2,000엔)'를 사용하면 오늘 하루 버스가 무제한입니다.",
+        tip: "공항 정류장 출발 965번 시간표를 전날 확인해 10분 전에는 승강장에 도착하세요."
+      },
+      {
+        id: "3-2", day: 3, order: 2,
+        time: "10:15 ~ 11:30",
+        name: "산멧세 니치난 (모아이 석상)",
+        lat: 31.662555, lng: 131.461155,
+        category: "관광",
+        transport: "미야자키 공항 → 산멧세 니치난 (965번 오비행 버스 약 1시간 10분 + 도보)",
+        details: "이스터섬 공식 허가로 복원된 7기의 모아이 석상과 탁 트인 태평양 바다 배경의 남자 6인 단체 인생샷 스팟. (수요일 휴무라 목요일 배정)",
+        tip: "입구에서 언덕 위 모아이 광장까지 도보 약 10~13분 오르막입니다. 매표소에서 다음 우도신궁행 버스 시각을 체크하세요."
+      },
+      {
+        id: "3-3", day: 3, order: 3,
+        time: "12:10 ~ 13:30",
+        name: "우도신궁 (鵜戸神宮)",
+        lat: 31.650448, lng: 131.466692,
+        category: "핵심 관광",
+        transport: "도보 10분 + 니치난 해안 노선버스 + 도보 23분 (총 약 37분)",
+        details: "태평양 절벽 동굴 안에 지어진 신비로운 붉은 신사. 거북이 바위 구멍에 점토 구슬 '운다마(運玉)' 던져 넣기 6인 내기(남자는 왼손 던지기!).",
+        tip: "버스 정류장에서 터널과 계단을 지나 신궁 본전까지 왕복 도보 40~45분 여유를 잡아야 합니다."
+      },
+      {
+        id: "3-4", day: 3, order: 4,
+        time: "14:40 ~ 16:00",
+        name: "오비 성터 (飫肥城 · 성하마을)",
+        lat: 31.628623, lng: 131.350481,
+        category: "관광 · 간식",
+        transport: "도보 22분 + 오비 방면 노선버스 + 도보 7분 (총 약 1시간 11분)",
+        details: "'규슈의 작은 교토'라 불리는 옛 사무라이 마을. 아유미짱 맵(먹거리 쿠폰)으로 아츠야키 타마고(달걀말이), 오비텐(어묵)을 즐기며 성터 삼나무 숲 산책.",
+        tip: "15:40~16:00경 오비역(도보 약 23분) 또는 오비 버스정류장으로 이동해 미야자키 시내로 복귀합니다."
+      },
+      {
+        id: "3-5", day: 3, order: 5,
+        time: "17:45 ~ 20:15",
+        name: "이온몰 미야자키 (쇼핑 & 저녁)",
+        lat: 31.922587, lng: 131.455832,
+        category: "쇼핑 · 저녁",
+        transport: "오비역 JR 니치난선(또는 965번 버스) → 미야자키역 하차 → 이온몰행 시내버스(약 15분)",
+        details: "미야자키 최대 복합쇼핑몰. 면세 쇼핑, 기념품(망고 과자·치킨난반 소스·지역 소주), 유니클로 쇼핑 및 저녁 식사까지 한 번에 해결.",
+        tip: "비지트 미야자키 버스패스가 있으면 미야자키역이온몰, 이온몰→숙소 시내버스까지 추가 요금 없이 이용 가능합니다."
+      },
+      {
+        id: "3-6", day: 3, order: 6,
+        time: "21:15",
+        name: "숙소 복귀 & 짐 정리 (Day 3 종료)",
+        lat: ACCOMMODATION.lat, lng: ACCOMMODATION.lng,
+        category: "숙소", isHome: true,
+        transport: "이온몰 정류장 도보 10분 + 시내버스(타치바나바시·미야코시티 방면) + 도보 13분 (약 1시간)",
+        details: "마지막 밤 숙소에서 6인 기념품 정리 및 2차 한잔하며 여행 마무리.",
+        tip: "내일 출국 항공편(12:10)을 위해 수하물 무게를 미리 체크하세요."
+      },
+
+      // ===== DAY 4 (2/5 금) =====
+      {
+        id: "4-1", day: 4, order: 1,
+        time: "09:40 출발",
+        name: "숙소 체크아웃 (혼고키타카타)",
+        lat: ACCOMMODATION.lat, lng: ACCOMMODATION.lng,
+        category: "체크아웃", isHome: true,
+        transport: "공항까지 도보 17~20분 (캐리어가 무거우면 인근 정류장 시내버스 이용)",
+        details: "09:30~09:40 체크아웃 후 10:00까지 미야자키 공항 도착 목표.",
+        tip: "공항 바로 앞 베이스캠프 숙소 덕분에 출국일 교통비 0원으로 여유롭게 이동합니다."
+      },
+      {
+        id: "4-2", day: 4, order: 2,
+        time: "10:00 ~ 12:10",
+        name: "미야자키 공항 출국 (12:10 출발)",
+        lat: 31.876206, lng: 131.448398,
+        category: "출국",
+        transport: "수속 → 공항 기념품 샵·면세점 → 12:10 항공편 탑승",
+        details: "공항 2층에서 미야자키 명물 치즈만주·망고 젤리·소주 마지막 구매 및 간단한 브런치 후 탑승 수속.",
+        tip: "국제선 카운터는 출발 2시간 전(10:10) 전후 오픈하므로 10시 도착이 가장 쾌적합니다."
+      }
+    ];
+
+    // 구간별 실제 경로 요청 정의 (도보 / 대중교통 명확 분리)
+    const ROUTE_LEGS = [
+      // Day 1
+      { id: "L1-1", day: 1, from: "1-1", to: "1-2", mode: "WALKING", depHour: 11, depMin: 35, label: "공항 → 숙소 (도보 17~20분)" },
+      { id: "L1-2", day: 1, from: "1-2", to: "1-3", mode: "TRANSIT", depHour: 12, depMin: 15, label: "숙소 → 아오시마 신사 (도보 + JR 니치난선)" },
+      { id: "L1-3", day: 1, from: "1-3", to: "1-4", mode: "TRANSIT", depHour: 15, depMin: 0,  label: "아오시마 신사 → 미야자키 신궁 (JR 환승 + 도보)" },
+      { id: "L1-4", day: 1, from: "1-4", to: "1-5", mode: "TRANSIT", depHour: 16, depMin: 55, label: "미야자키 신궁 → 미야자키역 (도보 + JR 닛포본선)" },
+      { id: "L1-5", day: 1, from: "1-5", to: "1-6", mode: "WALKING", depHour: 17, depMin: 45, label: "미야자키역 → 니시타치 (도보 15분)" },
+      { id: "L1-6", day: 1, from: "1-6", to: "1-7", mode: "TRANSIT", depHour: 21, depMin: 30, label: "니시타치 → 숙소 (시내버스 + 도보)" },
+
+      // Day 2
+      { id: "L2-1", day: 2, from: "2-1", to: "2-2", mode: "TRANSIT", depHour: 7,  depMin: 5,  label: "숙소 → 미야자키역 → 노베오카역 (도보 + JR 특급)" },
+      { id: "L2-2", day: 2, from: "2-2", to: "2-3", mode: "TRANSIT", depHour: 9,  depMin: 25, label: "노베오카역 → 타카치호 협곡 (노선버스 + 도보)" },
+      { id: "L2-3", day: 2, from: "2-3", to: "2-4", mode: "TRANSIT", depHour: 13, depMin: 30, label: "타카치호 협곡 → 아마노이와토 신사 (도보 + 이와토선 버스)" },
+      { id: "L2-4", day: 2, from: "2-4", to: "2-5", mode: "TRANSIT", depHour: 15, depMin: 20, label: "아마노이와토 신사 → 니시타치 (버스 + JR 특급)" },
+      { id: "L2-5", day: 2, from: "2-5", to: "2-6", mode: "TRANSIT", depHour: 21, depMin: 30, label: "니시타치 → 숙소 (시내버스 + 도보)" },
+
+      // Day 3
+      { id: "L3-1", day: 3, from: "3-1", to: "3-2", mode: "TRANSIT", depHour: 9,  depMin: 0,  label: "미야자키 공항 → 산멧세 니치난 (965번 버스 + 도보)" },
+      { id: "L3-2", day: 3, from: "3-2", to: "3-3", mode: "TRANSIT", depHour: 11, depMin: 30, label: "산멧세 니치난 → 우도신궁 (해안버스 + 도보)" },
+      { id: "L3-3", day: 3, from: "3-3", to: "3-4", mode: "TRANSIT", depHour: 13, depMin: 30, label: "우도신궁 → 오비 성터 (노선버스 + 도보)" },
+      { id: "L3-4", day: 3, from: "3-4", to: "3-5", mode: "TRANSIT", depHour: 16, depMin: 0,  label: "오비 성터 → 이온몰 미야자키 (JR/버스 환승)" },
+      { id: "L3-5", day: 3, from: "3-5", to: "3-6", mode: "TRANSIT", depHour: 20, depMin: 15, label: "이온몰 미야자키 → 숙소 (시내버스 + 도보)" },
+
+      // Day 4
+      { id: "L4-1", day: 4, from: "4-1", to: "4-2", mode: "WALKING", depHour: 9,  depMin: 40, label: "숙소 → 미야자키 공항 (도보 17~20분)" }
+    ];
+
+    const CHECKLIST = [
+      { id: "c1", title: "타카치호 협곡 보트 예약 (2주 전 오픈)", desc: "남자 6인 = 3인승 보트 2대 예약 필수. 오픈 당일 오전 중 조기 마감 주의." },
+      { id: "c2", title: "Day 1·2 니시타치 저녁 식당 6인 예약", desc: "미야자키규 야키니쿠 / 토종닭 숯불구이(지도리) 6인석 사전 예약." },
+      { id: "c3", title: "타카치호 마을버스 이와토선·노베오카 막차 시각표 확인", desc: "배차 간격이 매우 긴 산간 구간이므로, 노베오카행 오후 막차 연결 여부를 미리 체크." },
+      { id: "c4", title: "비지트 미야자키 버스패스 구매 (Day 3용, 1인 2,000엔)", desc: "여권 지참. Day 1 도착 직후 공항 안내소 또는 미야자키역 버스센터에서 구매." },
+      { id: "c5", title: "JR 특급 니치린 왕복 티켓 사전 발권 (Day 1 오후)", desc: "미야자키역  노베오카역 6인 왕복 티켓을 Day 1 오후에 미리 발권해 아침 대기 방지." },
+      { id: "c6", title: "교통카드(Suica/ICOCA) 충전 & 숙소 사전 짐보관 확인", desc: "시내버스·JR 환승용 교통카드 잔액 3,000엔 이상 충전 + 2/2 12시 짐보관 사전 연락." }
+    ];
+
+    let map;
+    let directionsService;
+    let infoWindow;
+    let markers = [];
+    let renderedSegments = [];
+    let routeCache = new Map();
+    let activeDay = "all";
+    let activeModeFilter = "all";
+    let activeStopId = null;
+    let animTimer = null;
+    let animIndex = 0;
+
+    const STOP_BY_ID = Object.fromEntries(STOPS.map(s => [s.id, s]));
+
+    // 다가오는 특정 요일의 일본 현지 시각(JST)을 Date 객체로 계산
+    function getUpcomingJstDate(targetWeekday, hour, minute) {
+      const now = new Date();
+      const jstOffsetMs = 9 * 60 * 60 * 1000;
+      const nowJst = new Date(now.getTime() + jstOffsetMs);
+      let diffDays = (targetWeekday - nowJst.getUTCDay() + 7) % 7;
+      if (diffDays === 0) diffDays = 7;
+      const targetYear = nowJst.getUTCFullYear();
+      const targetMonth = nowJst.getUTCMonth();
+      const targetDate = nowJst.getUTCDate() + diffDays;
+      const utcMs = Date.UTC(targetYear, targetMonth, targetDate, hour - 9, minute, 0);
+      return new Date(utcMs);
+    }
+
+    function setStatus(text, state = "loading") {
+      const dot = document.getElementById("status-dot");
+      const label = document.getElementById("status-text");
+      label.textContent = text;
+      dot.className = "w-2.5 h-2.5 rounded-full shrink-0 " + (
+        state === "loading" ? "bg-blue-500 pulse-dot" :
+        state === "ok"      ? "bg-emerald-500" :
+        state === "warn"    ? "bg-amber-500" : "bg-red-500"
+      );
+    }
+
+    function initMap() {
+      map = new google.maps.Map(document.getElementById("map"), {
+        center: { lat: 31.88, lng: 131.43 },
+        zoom: 11,
+        mapTypeControl: true,
+        mapTypeControlOptions: { position: google.maps.ControlPosition.BOTTOM_LEFT },
+        streetViewControl: false,
+        fullscreenControl: false,
+        styles: [
+          { featureType: "poi.business", stylers: [{ visibility: "off" }] },
+          { featureType: "transit.station", stylers: [{ visibility: "on" }] }
+        ]
+      });
+
+      directionsService = new google.maps.DirectionsService();
+      infoWindow = new google.maps.InfoWindow();
+
+      renderChecklist();
+      selectDay("all");
+    }
+    window.initMap = initMap;
+
+    function getFilteredStops() {
+      return activeDay === "all" ? STOPS : STOPS.filter(s => s.day === activeDay);
+    }
+
+    function getFilteredLegs() {
+      return activeDay === "all" ? ROUTE_LEGS : ROUTE_LEGS.filter(l => l.day === activeDay);
+    }
+
+    function selectDay(day) {
+      stopRouteAnimation();
+      activeDay = day;
+      activeStopId = null;
+
+      document.querySelectorAll(".day-tab").forEach(btn => {
+        const isMatch = String(btn.dataset.day) === String(day);
+        btn.classList.toggle("tab-active", isMatch);
+        btn.classList.toggle("bg-white", !isMatch);
+        btn.classList.toggle("text-slate-700", !isMatch);
+      });
+
+      renderDaySummary();
+      renderTimeline();
+      renderMarkers();
+      loadAndRenderLegs();
+      fitCurrentBounds();
+    }
+
+    function setModeFilter(mode) {
+      activeModeFilter = mode;
+      document.querySelectorAll(".mode-pill").forEach(btn => {
+        const isMatch = btn.dataset.mode === mode;
+        btn.classList.toggle("mode-pill-active", isMatch);
+        btn.classList.toggle("text-slate-700", !isMatch);
+      });
+      applyModeFilterToMap();
+    }
+
+    function applyModeFilterToMap() {
+      renderedSegments.forEach(item => {
+        const visible = activeModeFilter === "all" || item.category === activeModeFilter;
+        item.polyline.setMap(visible ? map : null);
+      });
+    }
+
+    function renderDaySummary() {
+      const cfg = DAY_CONFIG[activeDay];
+      const colorDot = activeDay === "all"
+        ? `<span class="inline-flex gap-1 mr-1">
+             <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+             <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+             <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+           </span>`
+        : `<span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${cfg.color}"></span>`;
+
+      document.getElementById("day-summary").innerHTML = `
+        <div class="font-bold text-slate-900 flex items-center">${colorDot}${cfg.title}</div>
+        <div class="text-slate-600 mt-0.5">${cfg.subtitle}</div>
+        <div class="mt-2 flex flex-wrap gap-1.5">
+          <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">${cfg.badge}</span>
+          <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold">${cfg.cost}</span>
+        </div>
+      `;
+    }
+
+    function renderTimeline() {
+      const listEl = document.getElementById("timeline-list");
+      const stops = getFilteredStops();
+      listEl.innerHTML = "";
+
+      let lastDay = null;
+      stops.forEach((stop) => {
+        if (activeDay === "all" && stop.day !== lastDay) {
+          lastDay = stop.day;
+          const divider = document.createElement("div");
+          divider.className = "pt-2 pb-1 flex items-center gap-2";
+          divider.innerHTML = `
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold text-white" style="background:${DAY_CONFIG[stop.day].color}">
+              Day ${stop.day}
+            </span>
+            <span class="text-xs font-bold text-slate-600 truncate">${DAY_CONFIG[stop.day].title.split("·")[1] || ""}</span>
+          `;
+          listEl.appendChild(divider);
+        }
+
+        const dayColor = DAY_CONFIG[stop.day].color;
+        const badgeBg = stop.isHome ? "#0f172a" : dayColor;
+        const incomingLeg = ROUTE_LEGS.find(l => l.to === stop.id);
+        const legBadge = incomingLeg
+          ? (incomingLeg.mode === "WALKING"
+              ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800"> 도보</span>`
+              : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800"> 대중교통</span>`)
+          : "";
+
+        const card = document.createElement("div");
+        card.id = `card-${stop.id}`;
+        card.className = "p-3 rounded-xl border border-slate-200 bg-white hover:border-blue-300 transition cursor-pointer";
+        card.onclick = () => focusStop(stop.id);
+
+        card.innerHTML = `
+          <div class="flex items-start gap-2.5">
+            <div class="w-7 h-7 rounded-full text-white font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-sm" style="background:${badgeBg}">
+              ${stop.isHome ? "" : stop.order}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                <span class="text-[11px] font-bold text-slate-500">${stop.time}</span>
+                <div class="flex items-center gap-1">
+                  ${legBadge}
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${stop.category}</span>
+                </div>
+              </div>
+              <h3 class="text-sm font-extrabold text-slate-900 mt-0.5 leading-snug">${stop.name}</h3>
+              <div class="mt-1 text-[11px] font-semibold text-blue-700 bg-blue-50/80 px-2 py-1 rounded-md">
+                 ${stop.transport}
+              </div>
+              <p class="mt-1.5 text-xs text-slate-600 leading-relaxed">${stop.details}</p>
+              <div class="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-100 px-2 py-1 rounded-md">
+                 ${stop.tip}
+              </div>
+            </div>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    function clearMarkers() {
+      markers.forEach(m => m.setMap(null));
+      markers = [];
+    }
+
+    function clearRouteSegments() {
+      renderedSegments.forEach(s => s.polyline.setMap(null));
+      renderedSegments = [];
+    }
+
+    function renderMarkers() {
+      clearMarkers();
+      const stops = getFilteredStops();
+
+      const homeMarker = new google.maps.Marker({
+        position: { lat: ACCOMMODATION.lat, lng: ACCOMMODATION.lng },
+        map,
+        title: ACCOMMODATION.name,
+        zIndex: 999,
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 12,
+          fillColor: "#0f172a",
+          fillOpacity: 1,
+          strokeColor: "#ffffff",
+          strokeWeight: 3
+        },
+        label: { text: "숙", color: "#ffffff", fontSize: "11px", fontWeight: "bold" }
+      });
+      homeMarker.addListener("click", () => {
+        const homeStop = stops.find(s => s.isHome) || STOPS[1];
+        openInfoWindow(homeStop, homeMarker);
+      });
+      markers.push(homeMarker);
+
+      const coordCount = {};
+      stops.forEach(stop => {
+        if (stop.isHome) return;
+        const key = `${stop.lat.toFixed(4)},${stop.lng.toFixed(4)}`;
+        coordCount[key] = (coordCount[key] || 0) + 1;
+        const offset = (coordCount[key] - 1) * 0.0011;
+
+        const color = DAY_CONFIG[stop.day].color;
+        const marker = new google.maps.Marker({
+          position: { lat: stop.lat + offset, lng: stop.lng + offset },
+          map,
+          title: `[Day ${stop.day}-${stop.order}] ${stop.name}`,
+          zIndex: 100 + stop.order,
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 13,
+            fillColor: color,
+            fillOpacity: 1,
+            strokeColor: "#ffffff",
+            strokeWeight: 2.5
+          },
+          label: {
+            text: activeDay === "all" ? `${stop.day}-${stop.order}` : `${stop.order}`,
+            color: "#ffffff",
+            fontSize: activeDay === "all" ? "9px" : "11px",
+            fontWeight: "bold"
+          }
+        });
+
+        marker.stopId = stop.id;
+        marker.addListener("click", () => focusStop(stop.id, marker));
+        markers.push(marker);
+      });
+    }
+
+    function requestGoogleDirections(request) {
+      return new Promise((resolve, reject) => {
+        directionsService.route(request, (result, status) => {
+          if (status === "OK" && result?.routes?.length) {
+            resolve(result);
+          } else {
+            reject(new Error(status));
+          }
+        });
+      });
+    }
+
+    async function requestOsrmFallback(origin, destination, mode) {
+      const profile = mode === "WALKING" ? "foot" : "driving";
+      const url = `https://router.project-osrm.org/route/v1/${profile}/${origin.lng},${origin.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("OSRM_HTTP_ERROR");
+      const data = await res.json();
+      if (!data.routes?.length) throw new Error("OSRM_NO_ROUTE");
+
+      const route = data.routes[0];
+      const path = route.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
+      const mins = Math.max(1, Math.round(route.duration / 60));
+      const km = (route.distance / 1000).toFixed(1);
+      return {
+        engine: "OSRM",
+        segments: [{
+          category: mode === "WALKING" ? "WALKING" : "TRANSIT",
+          subType: mode === "WALKING" ? "WALKING" : "ROAD_FALLBACK",
+          path,
+          title: mode === "WALKING" ? "도보 경로 (실보행로)" : "대중교통 노선 대체 도로 경로",
+          detail: mode === "WALKING"
+            ? `도보 약 ${mins}분 (${km}km)`
+            : `도로 기준 약 ${km}km (시간표·배차는 구글 지도 버튼에서 실시간 확인)`
+        }]
+      };
+    }
+
+    function parseGoogleDirectionsToSegments(result, legMeta) {
+      const gLeg = result.routes[0].legs[0];
+      const segments = [];
+
+      gLeg.steps.forEach(step => {
+        const path = (step.path && step.path.length)
+          ? step.path.map(p => ({ lat: p.lat(), lng: p.lng() }))
+          : [
+              { lat: step.start_location.lat(), lng: step.start_location.lng() },
+              { lat: step.end_location.lat(), lng: step.end_location.lng() }
+            ];
+
+        const dur = step.duration?.text || "";
+        const dist = step.distance?.text || "";
+
+        if (step.travel_mode === "WALKING") {
+          segments.push({
+            category: "WALKING",
+            subType: "WALKING",
+            path,
+            title: ` 도보 구간 (${dur})`,
+            detail: `${legMeta.label}<br/>거리 ${dist} · 예상 ${dur}`
+          });
+        } else if (step.travel_mode === "TRANSIT" && step.transit) {
+          const td = step.transit;
+          const vType = td.line?.vehicle?.type || "BUS";
+          const isRail = ["RAIL", "HEAVY_RAIL", "COMMUTER_TRAIN", "HIGH_SPEED_TRAIN", "SUBWAY", "METRO_RAIL", "TRAM", "MONORAIL"].includes(vType);
+          const lineName = td.line?.short_name || td.line?.name || (isRail ? "JR 열차" : "노선버스");
+          const depStop = td.departure_stop?.name || "";
+          const arrStop = td.arrival_stop?.name || "";
+          const depTime = td.departure_time?.text || "";
+          const arrTime = td.arrival_time?.text || "";
+          const stopsCount = td.num_stops ? `${td.num_stops}정거장` : "";
+
+          segments.push({
+            category: "TRANSIT",
+            subType: isRail ? "RAIL" : "BUS",
+            path,
+            title: `${isRail ? " JR/철도" : " 버스"} · ${lineName}`,
+            detail: `<strong>${depStop}</strong> (${depTime}) → <strong>${arrStop}</strong> (${arrTime})<br/>${dur} · ${dist} ${stopsCount ? `· ${stopsCount}` : ""}`
+          });
+        } else {
+          segments.push({
+            category: "TRANSIT",
+            subType: "ROAD_FALLBACK",
+            path,
+            title: `️ 도로 이동 구간 (${dur})`,
+            detail: `${legMeta.label}<br/>거리 ${dist} · 도로 기준 ${dur}`
+          });
+        }
+      });
+
+      return { engine: "GOOGLE", segments };
+    }
+
+    async function fetchLegRoute(leg) {
+      if (routeCache.has(leg.id)) return routeCache.get(leg.id);
+
+      const fromStop = STOP_BY_ID[leg.from];
+      const toStop = STOP_BY_ID[leg.to];
+      const origin = { lat: fromStop.lat, lng: fromStop.lng };
+      const destination = { lat: toStop.lat, lng: toStop.lng };
+      const weekday = DAY_CONFIG[leg.day].weekday;
+
+      let parsed = null;
+
+      try {
+        if (leg.mode === "WALKING") {
+          const res = await requestGoogleDirections({
+            origin,
+            destination,
+            travelMode: google.maps.TravelMode.WALKING
+          });
+          parsed = parseGoogleDirectionsToSegments(res, leg);
+        } else {
+          try {
+            const depDate = getUpcomingJstDate(weekday, leg.depHour, leg.depMin);
+            const res = await requestGoogleDirections({
+              origin,
+              destination,
+              travelMode: google.maps.TravelMode.TRANSIT,
+              transitOptions: {
+                departureTime: depDate,
+                routingPreference: google.maps.TransitRoutePreference.FEWER_TRANSFERS
+              }
+            });
+            parsed = parseGoogleDirectionsToSegments(res, leg);
+          } catch (e1) {
+            if (e1.message === "ZERO_RESULTS") {
+              try {
+                const res2 = await requestGoogleDirections({
+                  origin,
+                  destination,
+                  travelMode: google.maps.TravelMode.TRANSIT
+                });
+                parsed = parseGoogleDirectionsToSegments(res2, leg);
+              } catch (e2) {
+                const res3 = await requestGoogleDirections({
+                  origin,
+                  destination,
+                  travelMode: google.maps.TravelMode.DRIVING
+                });
+                parsed = parseGoogleDirectionsToSegments(res3, leg);
+              }
+            } else {
+              throw e1;
+            }
+          }
+        }
+      } catch (googleErr) {
+        try {
+          parsed = await requestOsrmFallback(origin, destination, leg.mode);
+        } catch (osrmErr) {
+          parsed = {
+            engine: "FALLBACK",
+            segments: [{
+              category: leg.mode === "WALKING" ? "WALKING" : "TRANSIT",
+              subType: "ROAD_FALLBACK",
+              path: [origin, destination],
+              title: leg.label,
+              detail: "경로 API 응답 지연으로 임시 연결됨"
+            }]
+          };
+        }
+      }
+
+      routeCache.set(leg.id, parsed);
+      return parsed;
+    }
+
+    function createSegmentPolyline(seg, leg) {
+      let options;
+
+      if (seg.subType === "WALKING") {
+        options = {
+          path: seg.path,
+          geodesic: true,
+          strokeOpacity: 0,
+          icons: [{
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              fillColor: "#059669",
+              fillOpacity: 1,
+              strokeColor: "#ffffff",
+              strokeWeight: 1,
+              scale: 3.2
+            },
+            offset: "0",
+            repeat: "12px"
+          }],
+          zIndex: 40
+        };
+      } else if (seg.subType === "RAIL") {
+        options = {
+          path: seg.path,
+          geodesic: true,
+          strokeColor: "#4338CA",
+          strokeOpacity: 0.92,
+          strokeWeight: 5,
+          icons: [{
+            icon: {
+              path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+              scale: 3,
+              strokeColor: "#ffffff",
+              fillColor: "#4338CA",
+              fillOpacity: 1
+            },
+            offset: "50%",
+            repeat: "140px"
+          }],
+          zIndex: 35
+        };
+      } else if (seg.subType === "BUS") {
+        options = {
+          path: seg.path,
+          geodesic: true,
+          strokeColor: "#EA580C",
+          strokeOpacity: 0.9,
+          strokeWeight: 4.5,
+          icons: [{
+            icon: {
+              path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+              scale: 2.8,
+              strokeColor: "#ffffff",
+              fillColor: "#EA580C",
+              fillOpacity: 1
+            },
+            offset: "50%",
+            repeat: "120px"
+          }],
+          zIndex: 30
+        };
+      } else {
+        options = {
+          path: seg.path,
+          geodesic: true,
+          strokeOpacity: 0,
+          icons: [{
+            icon: {
+              path: "M 0,-1 0,1",
+              strokeOpacity: 0.9,
+              strokeColor: "#D97706",
+              strokeWeight: 3.5,
+              scale: 3.5
+            },
+            offset: "0",
+            repeat: "16px"
+          }],
+          zIndex: 25
+        };
+      }
+
+      const poly = new google.maps.Polyline(options);
+      const visible = activeModeFilter === "all" || seg.category === activeModeFilter;
+      poly.setMap(visible ? map : null);
+
+      poly.addListener("click", (e) => {
+        const fromStop = STOP_BY_ID[leg.from];
+        const toStop = STOP_BY_ID[leg.to];
+        const gMode = leg.mode === "WALKING" ? "walking" : "transit";
+        const gMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${fromStop.lat},${fromStop.lng}&destination=${toStop.lat},${toStop.lng}&travelmode=${gMode}`;
+
+        infoWindow.setPosition(e.latLng);
+        infoWindow.setContent(`
+          <div style="max-width:270px; font-family:sans-serif; padding:2px;">
+            <div style="font-size:11px; font-weight:700; color:${DAY_CONFIG[leg.day].color}; margin-bottom:2px;">
+              Day ${leg.day} · ${leg.label}
+            </div>
+            <div style="font-size:13px; font-weight:800; color:#0f172a; margin-bottom:4px;">${seg.title}</div>
+            <div style="font-size:12px; color:#334155; line-height:1.45; margin-bottom:8px;">${seg.detail}</div>
+            <a href="${gMapsUrl}" target="_blank" rel="noopener noreferrer"
+               style="display:inline-block; font-size:11px; font-weight:700; color:#ffffff; background:#2563eb; padding:5px 10px; border-radius:6px; text-decoration:none;">
+              구글 지도 실시간 시간표 열기 
+            </a>
+          </div>
+        `);
+        infoWindow.open(map);
+      });
+
+      return poly;
+    }
+
+    async function loadAndRenderLegs() {
+      const renderToken = Symbol();
+      loadAndRenderLegs.currentToken = renderToken;
+
+      clearRouteSegments();
+      const legs = getFilteredLegs();
+      if (!legs.length) return;
+
+      let done = 0;
+      let googleCount = 0;
+      let osrmCount = 0;
+
+      for (const leg of legs) {
+        if (loadAndRenderLegs.currentToken !== renderToken) return;
+
+        setStatus(`실경로 조회 중 (${done + 1}/${legs.length}) · ${leg.label}`, "loading");
+
+        const wasCached = routeCache.has(leg.id);
+        const result = await fetchLegRoute(leg);
+        if (loadAndRenderLegs.currentToken !== renderToken) return;
+
+        if (result.engine === "GOOGLE") googleCount++;
+        if (result.engine === "OSRM") osrmCount++;
+
+        result.segments.forEach(seg => {
+          const poly = createSegmentPolyline(seg, leg);
+          renderedSegments.push({ polyline: poly, day: leg.day, category: seg.category, legId: leg.id });
+        });
+
+        done++;
+        if (!wasCached) {
+          await new Promise(r => setTimeout(r, 220));
+        }
+      }
+
+      if (osrmCount > 0 && googleCount === 0) {
+        setStatus(`도로·보행로 실경로 ${legs.length}구간 완료 (Directions API 미활성 → OSRM 자동 적용)`, "warn");
+      } else {
+        setStatus(`도보·JR·버스 실경로 ${legs.length}구간 분리 연결 완료 (선 클릭 시 상세)`, "ok");
+      }
+    }
+
+    function openInfoWindow(stop, anchorMarker) {
+      const dayColor = stop.isHome ? "#0f172a" : DAY_CONFIG[stop.day].color;
+      const incomingLeg = ROUTE_LEGS.find(l => l.to === stop.id);
+      const fromStop = incomingLeg ? STOP_BY_ID[incomingLeg.from] : null;
+      const gMode = incomingLeg && incomingLeg.mode === "WALKING" ? "walking" : "transit";
+      const gMapsUrl = fromStop
+        ? `https://www.google.com/maps/dir/?api=1&origin=${fromStop.lat},${fromStop.lng}&destination=${stop.lat},${stop.lng}&travelmode=${gMode}`
+        : `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}&travelmode=transit`;
+
+      const html = `
+        <div style="max-width:270px; font-family:sans-serif; padding:2px;">
+          <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+            <span style="background:${dayColor}; color:#fff; font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px;">
+              Day ${stop.day} · #${stop.order}
+            </span>
+            <span style="font-size:11px; color:#64748b; font-weight:600;">${stop.time}</span>
+          </div>
+          <div style="font-size:14px; font-weight:800; color:#0f172a; margin-bottom:4px;">${stop.name}</div>
+          <div style="font-size:11px; color:#1d4ed8; background:#eff6ff; padding:4px 6px; border-radius:6px; margin-bottom:6px; font-weight:600;">
+             ${stop.transport}
+          </div>
+          <div style="font-size:12px; color:#334155; line-height:1.45; margin-bottom:6px;">${stop.details}</div>
+          <div style="font-size:11px; color:#92400e; background:#fffbeb; padding:4px 6px; border-radius:6px; margin-bottom:8px;">
+             ${stop.tip}
+          </div>
+          <a href="${gMapsUrl}" target="_blank" rel="noopener noreferrer"
+             style="display:inline-block; font-size:11px; font-weight:700; color:#ffffff; background:#0f172a; padding:5px 10px; border-radius:6px; text-decoration:none;">
+            구글 지도 ${gMode === "walking" ? "도보" : "대중교통"} 길찾기 
+          </a>
+        </div>
+      `;
+      infoWindow.setContent(html);
+      infoWindow.open(map, anchorMarker);
+    }
+
+    function focusStop(stopId, clickedMarker = null) {
+      activeStopId = stopId;
+      const stop = STOP_BY_ID[stopId];
+      if (!stop) return;
+
+      document.querySelectorAll("[id^='card-']").forEach(el => el.classList.remove("stop-card-active"));
+      const card = document.getElementById(`card-${stopId}`);
+      if (card) {
+        card.classList.add("stop-card-active");
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      map.panTo({ lat: stop.lat, lng: stop.lng });
+      if (map.getZoom() < 12) map.setZoom(13);
+
+      const targetMarker = clickedMarker
+        || markers.find(m => m.stopId === stopId)
+        || markers[0];
+      if (targetMarker) openInfoWindow(stop, targetMarker);
+    }
+
+    function fitCurrentBounds() {
+      const stops = getFilteredStops();
+      if (!stops.length) return;
+      const bounds = new google.maps.LatLngBounds();
+      stops.forEach(s => bounds.extend({ lat: s.lat, lng: s.lng }));
+      map.fitBounds(bounds, { top: 65, right: 50, bottom: 50, left: 50 });
+    }
+
+    function toggleRouteAnimation() {
+      if (animTimer) stopRouteAnimation();
+      else startRouteAnimation();
+    }
+
+    function startRouteAnimation() {
+      const stops = getFilteredStops();
+      if (!stops.length) return;
+
+      animIndex = 0;
+      document.getElementById("play-icon").textContent = "■";
+      document.getElementById("play-text").textContent = "재생 중지";
+      document.getElementById("anim-banner").classList.remove("hidden");
+
+      const step = () => {
+        const stop = stops[animIndex];
+        focusStop(stop.id);
+        document.getElementById("anim-text").textContent =
+          `[Day ${stop.day} · ${animIndex + 1}/${stops.length}] ${stop.name} (${stop.time})`;
+
+        animIndex++;
+        if (animIndex >= stops.length) {
+          animTimer = setTimeout(() => {
+            stopRouteAnimation();
+            fitCurrentBounds();
+          }, 2600);
+        } else {
+          animTimer = setTimeout(step, 2600);
+        }
+      };
+      step();
+    }
+
+    function stopRouteAnimation() {
+      if (animTimer) {
+        clearTimeout(animTimer);
+        animTimer = null;
+      }
+      document.getElementById("play-icon").textContent = "";
+      document.getElementById("play-text").textContent = "동선 순서대로 보기";
+      document.getElementById("anim-banner").classList.add("hidden");
+    }
+
+    function renderChecklist() {
+      const saved = JSON.parse(localStorage.getItem("miyazaki_transit_checklist_v2") || "{}");
+      const container = document.getElementById("checklist-items");
+      container.innerHTML = CHECKLIST.map(item => `
+        <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+          <input type="checkbox" ${saved[item.id] ? "checked" : ""}
+                 onchange="toggleCheck('${item.id}', this.checked)"
+                 class="mt-1 w-4 h-4 rounded accent-blue-600" />
+          <div>
+            <div class="font-bold text-slate-900 ${saved[item.id] ? "line-through text-slate-400" : ""}">${item.title}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${item.desc}</div>
+          </div>
+        </label>
+      `).join("");
+    }
+
+    function toggleCheck(id, checked) {
+      const saved = JSON.parse(localStorage.getItem("miyazaki_transit_checklist_v2") || "{}");
+      saved[id] = checked;
+      localStorage.setItem("miyazaki_transit_checklist_v2", JSON.stringify(saved));
+      renderChecklist();
+    }
+
+    function toggleChecklistModal() {
+      document.getElementById("checklist-modal").classList.toggle("hidden");
+    }
+  </script>
+
+  <!-- Google Maps JavaScript API (기존 문서의 정상 API 키 적용) -->
+  <script async defer
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBHxygPbDhK7BMxcUPs99U9zPvWrC0EVw8&callback=initMap&language=ko">
+  </script>
+</body>
+</html>
